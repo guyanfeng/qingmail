@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+dist/*
+!dist/AppIcon.icns
+.design-*.png
+__pycache__/
+*.pyc
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
