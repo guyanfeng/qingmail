@@ -192,6 +192,35 @@ struct MailAttachment: Identifiable, Hashable, Sendable {
     let filename: String
     let contentType: String
     let data: Data
+    let availability: MailAttachmentAvailability
+
+    init(
+        id: String,
+        filename: String,
+        contentType: String,
+        data: Data,
+        availability: MailAttachmentAvailability = .available
+    ) {
+        self.id = id
+        self.filename = filename
+        self.contentType = contentType
+        self.data = data
+        self.availability = availability
+    }
+
+    var isAvailable: Bool {
+        availability == .available
+    }
+
+    var unavailableReason: String? {
+        guard case .unavailable(let reason) = availability else { return nil }
+        return reason
+    }
+}
+
+enum MailAttachmentAvailability: Hashable, Sendable {
+    case available
+    case unavailable(String)
 }
 
 struct ParsedMessageBody: Sendable {
@@ -310,6 +339,20 @@ enum AutoRefreshInterval: Int, CaseIterable, Identifiable, Sendable {
         case .fiveMinutes: return "5 分钟"
         case .fifteenMinutes: return "15 分钟"
         case .thirtyMinutes: return "30 分钟"
+        }
+    }
+}
+
+enum ReadingTheme: String, CaseIterable, Identifiable, Sendable {
+    case followSystem
+    case alwaysLight
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .followSystem: return "跟随系统"
+        case .alwaysLight: return "始终浅色"
         }
     }
 }

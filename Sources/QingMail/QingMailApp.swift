@@ -23,11 +23,23 @@ struct QingMailApp: App {
                 }
                 .keyboardShortcut("n", modifiers: .command)
             }
+            CommandGroup(after: .sidebar) {
+                Button(state.isSidebarVisible ? "隐藏边栏" : "显示边栏") {
+                    state.toggleSidebar()
+                }
+                .keyboardShortcut("s", modifiers: [.control, .command])
+            }
             CommandMenu("邮件") {
                 Button("刷新收件箱") {
                     Task { await state.refresh() }
                 }
                 .keyboardShortcut("r", modifiers: .command)
+                .disabled(state.accounts.isEmpty)
+
+                Button("查找邮件") {
+                    state.requestSearchFocus()
+                }
+                .keyboardShortcut("f", modifiers: .command)
                 .disabled(state.accounts.isEmpty)
 
                 Divider()
@@ -47,6 +59,7 @@ struct QingMailApp: App {
                 Button("删除…") {
                     state.requestDeleteSelectedMessages()
                 }
+                .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(!state.canDeleteSelectedMessages || state.isMutatingMessages)
             }
         }

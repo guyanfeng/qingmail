@@ -153,10 +153,19 @@ enum AttachmentPolicy {
             let extensionBytes = extensionPart.utf8.count
             if extensionBytes < limit {
                 let stem = prefix(value[..<dot], byUTF8: limit - extensionBytes)
-                return stem + extensionPart
+                let boundedStem = stem.isEmpty || stem.hasPrefix(".")
+                    ? "attachment"
+                    : stem
+                let bounded = boundedStem + extensionPart
+                if bounded.utf8.count <= limit {
+                    return bounded
+                }
             }
         }
-        return prefix(value, byUTF8: limit)
+        let truncated = prefix(value, byUTF8: limit)
+        return truncated.isEmpty
+            ? prefix("attachment", byUTF8: limit)
+            : truncated
     }
 
     private static func prefix(

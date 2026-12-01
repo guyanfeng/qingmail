@@ -22,11 +22,11 @@ struct AddAccountView: View {
             if let errorMessage = local.errorMessage {
                 HStack(alignment: .top, spacing: 7) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.orange)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.warning)
                         .padding(.top, 1)
                     Text(errorMessage)
-                        .font(.system(size: 11))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
@@ -34,16 +34,14 @@ struct AddAccountView: View {
                 .padding(10)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Theme.control)
+                        .fill(Theme.warningSoft)
                         .overlay {
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .stroke(Theme.hairline, lineWidth: 1)
+                                .stroke(Theme.warningBorder, lineWidth: 1)
                         }
                 )
                 .padding(.top, 14)
             }
-
-            Spacer(minLength: 18)
 
             HStack {
                 Button(
@@ -61,7 +59,9 @@ struct AddAccountView: View {
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.muted)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 8)
+                .frame(height: 32)
+                .contentShape(Rectangle())
 
                 Spacer()
 
@@ -79,27 +79,31 @@ struct AddAccountView: View {
                                     : "正在验证…")
                                 : connectButtonTitle
                         )
-                            .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                     }
-                    .frame(minWidth: 126)
-                    .frame(height: 30)
+                    .foregroundStyle(Theme.onAccent.opacity(canSubmit && !local.isConnecting ? 1 : 0.78))
+                    .padding(.horizontal, 16)
+                    .frame(minWidth: 120, minHeight: 32)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(
+                                canSubmit && !local.isConnecting
+                                    ? Theme.accentFill
+                                    : Theme.accentFill.opacity(0.38)
+                            )
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
+                .buttonStyle(.plain)
                 .disabled(!canSubmit || local.isConnecting)
                 .keyboardShortcut(.defaultAction)
             }
+            .padding(.top, 20)
         }
-        .padding(26)
-        .frame(width: 540, height: 640)
+        .padding(24)
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
         .background(Theme.pane)
-        .onAppear {
-            if state.accounts.isEmpty {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    NSApp.keyWindow?.makeFirstResponder(nil)
-                }
-            }
-        }
         .onDisappear {
             local.cancelVerification()
             state.cancelMicrosoftAuthorization()
@@ -110,10 +114,10 @@ struct AddAccountView: View {
         HStack(alignment: .top, spacing: 13) {
             ZStack {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Theme.accent)
+                    .fill(Theme.accentFill)
                 Image(systemName: "envelope.open.fill")
                     .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
             }
             .frame(width: 44, height: 44)
 

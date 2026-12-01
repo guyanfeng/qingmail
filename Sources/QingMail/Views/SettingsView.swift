@@ -40,12 +40,7 @@ struct SettingsView: View {
     }
 
     private var windowSize: CGSize {
-        switch local.selectedTab {
-        case .general:
-            return CGSize(width: 540, height: 330)
-        case .accounts:
-            return CGSize(width: 760, height: 560)
-        }
+        CGSize(width: 700, height: 520)
     }
 }
 
@@ -64,97 +59,128 @@ private struct GeneralSettingsView: View {
     @StateObject private var local = GeneralSettingsLocalState()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("自动刷新")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.ink)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                settingsCard(title: "自动刷新") {
+                    HStack(spacing: 16) {
+                        Text("刷新间隔")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.ink)
 
-            HStack(spacing: 16) {
-                Text("刷新间隔")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.ink)
+                        Spacer()
 
-                Spacer()
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { state.autoRefreshInterval },
+                                set: { state.setAutoRefreshInterval($0) }
+                            )
+                        ) {
+                            ForEach(AutoRefreshInterval.allCases) { interval in
+                                Text(interval.title).tag(interval)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 150)
+                    }
 
-                Picker(
-                    "",
-                    selection: Binding(
-                        get: { state.autoRefreshInterval },
-                        set: { state.setAutoRefreshInterval($0) }
-                    )
-                ) {
-                    ForEach(AutoRefreshInterval.allCases) { interval in
-                        Text(interval.title).tag(interval)
+                    Text("仅在应用运行时生效；睡眠或退出后不会在后台收取邮件。")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                settingsCard(title: "正文显示") {
+                    HStack(spacing: 16) {
+                        Text("阅读背景")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.ink)
+
+                        Spacer()
+
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { state.readingTheme },
+                                set: { state.setReadingTheme($0) }
+                            )
+                        ) {
+                            ForEach(ReadingTheme.allCases) { theme in
+                                Text(theme.title).tag(theme)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 220)
+                    }
+
+                    Text("深色外观下自动适配正文背景；带自有配色的 HTML 邮件将保留浅色信纸。")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                settingsCard(title: "本地缓存") {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("正文缓存")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.ink)
+                            Text("本机邮件列表：\(state.messages.count) 封")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Theme.muted)
+                        }
+
+                        Spacer()
+
+                        Text(cacheUsageText)
+                            .font(.system(size: 12))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.muted)
+
+                        Button(local.isCalculatingCache ? "计算中…" : "清除…") {
+                            local.cacheAlert = CacheAlert(
+                                kind: .confirmation,
+                                title: "清除本地缓存？",
+                                message: clearCacheMessage
+                            )
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(
+                            local.isCalculatingCache
+                                || state.isClearingCache
+                                || (state.cacheBytes == 0 && state.messages.isEmpty)
+                        )
+                        .accessibilityLabel("清除本地缓存")
+                    }
+
+                    Rectangle()
+                        .fill(Theme.hairline.opacity(0.6))
+                        .frame(height: 1)
+
+                    HStack(alignment: .center, spacing: 12) {
+                        Text("已缓存的正文可离线查看；超过 512 MB 时自动清理最久未打开的正文。")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Spacer(minLength: 8)
+
+                        Button("在访达中显示") {
+                            revealCacheFolder()
+                        }
+                        .buttonStyle(.link)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityLabel("在访达中显示本地缓存")
                     }
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: 150)
             }
-
-            Text("自动刷新仅在应用运行时生效；睡眠或退出后不会在后台收取邮件。")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Divider()
-                .overlay(Theme.hairline)
-                .padding(.vertical, 6)
-
-            Text("本地缓存")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.ink)
-
-            HStack(spacing: 12) {
-                Text("正文缓存")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.ink)
-
-                Spacer()
-
-                Text(cacheUsageText)
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.muted)
-
-                Button(local.isCalculatingCache ? "计算中…" : "清除…") {
-                    local.cacheAlert = CacheAlert(
-                        kind: .confirmation,
-                        title: "清除本地缓存？",
-                        message: clearCacheMessage
-                    )
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(
-                    local.isCalculatingCache
-                        || state.isClearingCache
-                        || (state.cacheBytes == 0 && state.messages.isEmpty)
-                )
-                .accessibilityLabel("清除本地缓存")
-            }
-
-            Text("本机邮件列表：\(state.messages.count) 封")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.muted)
-
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("已缓存的正文可离线查看；超过 512 MB 时自动清理最久未打开的正文。")
-                Button("在访达中显示") {
-                    revealCacheFolder()
-                }
-                .buttonStyle(.link)
-                .foregroundStyle(Theme.accent)
-                .accessibilityLabel("在访达中显示本地缓存")
-            }
-            .font(.system(size: 11))
-            .foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
-
-            Spacer()
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.pane)
         .task {
             await refreshCacheStats()
@@ -185,6 +211,31 @@ private struct GeneralSettingsView: View {
             }
         } message: { alert in
             Text(alert.message)
+        }
+    }
+
+    private func settingsCard<Content: View>(
+        title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+
+            VStack(alignment: .leading, spacing: 10) {
+                content()
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Theme.card)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Theme.hairline, lineWidth: 1)
+                    }
+            )
         }
     }
 
@@ -327,15 +378,21 @@ private struct AccountsSettingsView: View {
         VStack(spacing: 0) {
             List(selection: $local.selectedAccountID) {
                 ForEach(state.accounts) { account in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(account.title)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        Text("\(account.mailProtocol.displayName) · \(account.email)")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(Theme.accountColor(for: account.id))
+                            .frame(width: 8, height: 8)
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(account.title)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                            Text("\(account.mailProtocol.displayName) · \(account.email)")
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.muted)
+                                .lineLimit(1)
+                        }
                     }
                     .padding(.vertical, 3)
                     .tag(account.id)
@@ -412,7 +469,7 @@ private struct AccountsSettingsView: View {
                         local.accountPendingRemoval = account
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Theme.destructive)
                     .disabled(editor.isBusy)
 
                     Spacer()
@@ -454,7 +511,8 @@ private struct AccountsSettingsView: View {
                         .frame(minWidth: 72)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                    .tint(Theme.accentFill)
+                    .foregroundStyle(Theme.onAccent)
                     .disabled(editor.isBusy || !editor.isDirty)
                     .keyboardShortcut(.defaultAction)
                 }
@@ -583,11 +641,11 @@ private struct AccountsSettingsView: View {
     private func errorBanner(_ message: String) -> some View {
         HStack(alignment: .top, spacing: 7) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 11))
-                .foregroundStyle(Color.orange)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.warning)
                 .padding(.top, 1)
             Text(message)
-                .font(.system(size: 11))
+                .font(.system(size: 11.5))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
@@ -595,10 +653,10 @@ private struct AccountsSettingsView: View {
         .padding(10)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Theme.control)
+                .fill(Theme.warningSoft)
                 .overlay {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(Theme.hairline, lineWidth: 1)
+                        .stroke(Theme.warningBorder, lineWidth: 1)
                 }
         )
     }

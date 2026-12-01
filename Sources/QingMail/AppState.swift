@@ -35,6 +35,8 @@ final class AppState: ObservableObject {
     @Published var selectedMessageID: String?
     @Published private(set) var selectedMessageIDs: Set<String> = []
     @Published var searchText = ""
+    @Published var isSidebarVisible = true
+    @Published private(set) var searchFocusRequestToken = 0
     @Published var showingAddAccount = false
     @Published var settingsAccountID: UUID?
     @Published private(set) var settingsRequestToken = 0
@@ -44,6 +46,7 @@ final class AppState: ObservableObject {
     @Published private(set) var accountErrors: [UUID: String] = [:]
     @Published private(set) var lastRefresh: Date?
     @Published private(set) var autoRefreshInterval: AutoRefreshInterval = .fifteenMinutes
+    @Published private(set) var readingTheme: ReadingTheme = .followSystem
     @Published private(set) var generationByAccountID: [UUID: String] = [:]
     @Published private(set) var knownInventoryByAccountID: [UUID: [MailInventoryEntry]] = [:]
     @Published private(set) var hasMoreByAccount: [UUID: Bool] = [:]
@@ -83,6 +86,7 @@ final class AppState: ObservableObject {
     private var isDemo = false
     private var autoRefreshTask: Task<Void, Never>?
     private static let autoRefreshDefaultsKey = "autoRefreshIntervalSeconds"
+    private static let readingThemeDefaultsKey = "readingTheme"
 
     init(
         accountStore: AccountStore = AccountStore(),
@@ -105,6 +109,10 @@ final class AppState: ObservableObject {
         if let raw = UserDefaults.standard.object(forKey: Self.autoRefreshDefaultsKey) as? Int,
            let interval = AutoRefreshInterval(rawValue: raw) {
             autoRefreshInterval = interval
+        }
+        if let raw = UserDefaults.standard.string(forKey: Self.readingThemeDefaultsKey),
+           let theme = ReadingTheme(rawValue: raw) {
+            readingTheme = theme
         }
 
         #if DEBUG
@@ -363,6 +371,14 @@ final class AppState: ObservableObject {
         settingsRequestToken += 1
     }
 
+    func toggleSidebar() {
+        isSidebarVisible.toggle()
+    }
+
+    func requestSearchFocus() {
+        searchFocusRequestToken += 1
+    }
+
     func refresh() async {
         if isDemo {
             lastRefresh = Date()
@@ -429,6 +445,12 @@ final class AppState: ObservableObject {
         autoRefreshInterval = interval
         UserDefaults.standard.set(interval.rawValue, forKey: Self.autoRefreshDefaultsKey)
         restartAutoRefresh()
+    }
+
+    func setReadingTheme(_ theme: ReadingTheme) {
+        guard theme != readingTheme else { return }
+        readingTheme = theme
+        UserDefaults.standard.set(theme.rawValue, forKey: Self.readingThemeDefaultsKey)
     }
 
     func loadBodyIfNeeded(for message: MailMessage) {

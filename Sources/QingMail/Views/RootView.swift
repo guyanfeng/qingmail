@@ -4,20 +4,14 @@ struct RootView: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        HStack(spacing: 0) {
-            SidebarView(state: state)
-                .frame(width: 184)
-
-            Rectangle()
-                .fill(Theme.hairline)
-                .frame(width: 1)
+        HSplitView {
+            if state.isSidebarVisible {
+                SidebarView(state: state)
+                    .frame(minWidth: 168, idealWidth: 196, maxWidth: 260)
+            }
 
             MessageListView(state: state)
-                .frame(minWidth: 320, idealWidth: 384, maxWidth: 384)
-
-            Rectangle()
-                .fill(Theme.hairline)
-                .frame(width: 1)
+                .frame(minWidth: 300, idealWidth: 360, maxWidth: 460)
 
             MessageDetailView(state: state)
                 .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)

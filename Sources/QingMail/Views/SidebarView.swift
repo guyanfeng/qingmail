@@ -40,22 +40,40 @@ struct SidebarView: View {
 
             Spacer(minLength: 8)
 
-            Button {
-                state.showingAddAccount = true
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("添加邮箱")
-                        .font(.system(size: 12, weight: .medium))
-                    Spacer()
+            HStack(spacing: 6) {
+                Button {
+                    state.showingAddAccount = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("添加邮箱")
+                            .font(.system(size: 12, weight: .medium))
+                        Spacer()
+                    }
+                    .foregroundStyle(local.isHoveringAddAccount ? Theme.ink : Theme.muted)
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(local.isHoveringAddAccount ? Theme.controlHover : Color.clear)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                .foregroundStyle(Theme.muted)
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .onHover { local.isHoveringAddAccount = $0 }
+                .animation(.easeOut(duration: 0.12), value: local.isHoveringAddAccount)
+
+                HoverIconButton(
+                    systemImage: "gearshape",
+                    size: 30,
+                    iconSize: 12.5,
+                    helpText: "设置（⌘,）",
+                    accessibilityLabel: "设置"
+                ) {
+                    openSettings()
+                }
             }
-            .buttonStyle(.plain)
             .padding(.horizontal, 10)
 
             HStack(spacing: 5) {
@@ -66,7 +84,7 @@ struct SidebarView: View {
             }
             .foregroundStyle(Theme.muted)
             .padding(.horizontal, 20)
-            .padding(.top, 10)
+            .padding(.top, 8)
             .padding(.bottom, 14)
         }
         .background {
@@ -94,7 +112,10 @@ struct SidebarView: View {
     }
 
     private var mailboxRow: some View {
-        Button {
+        let isSelected = state.selectedAccountID == nil
+        let isHovered = local.hoveredID == "all-inboxes"
+
+        return Button {
             state.selectAccount(nil)
         } label: {
             HStack(spacing: 9) {
@@ -104,28 +125,41 @@ struct SidebarView: View {
                 Text("所有收件箱")
                     .font(.system(size: 12, weight: .medium))
                 Spacer(minLength: 4)
-                if state.unreadCount > 0 {
-                    Text("\(state.unreadCount)")
+                if state.totalUnreadCount > 0 {
+                    Text("\(state.totalUnreadCount)")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(rowSecondaryForeground(
-                            selected: state.selectedAccountID == nil
-                        ))
+                        .monospacedDigit()
+                        .foregroundStyle(rowSecondaryForeground(selected: isSelected))
                 }
             }
-            .foregroundStyle(rowForeground(selected: state.selectedAccountID == nil))
+            .foregroundStyle(rowForeground(selected: isSelected))
             .padding(.horizontal, 9)
             .frame(height: 32)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(state.selectedAccountID == nil ? Theme.accentSoft : Color.clear)
+                    .fill(
+                        isSelected
+                            ? Theme.accentSoft
+                            : (isHovered ? Theme.rowHover : Color.clear)
+                    )
             )
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            if hovering {
+                local.hoveredID = "all-inboxes"
+            } else if local.hoveredID == "all-inboxes" {
+                local.hoveredID = nil
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: isHovered)
     }
 
     private func accountRow(_ account: MailAccount) -> some View {
         let isSelected = state.selectedAccountID == account.id
+        let hoverKey = account.id.uuidString
+        let isHovered = local.hoveredID == hoverKey
         let unread = state.unreadCount(for: account)
         let hasError = state.accountErrors[account.id] != nil
 
@@ -133,8 +167,9 @@ struct SidebarView: View {
             state.selectAccount(account.id)
         } label: {
             HStack(spacing: 9) {
-                Image(systemName: "envelope")
-                    .font(.system(size: 12, weight: .regular))
+                Circle()
+                    .fill(Theme.accountColor(for: account.id))
+                    .frame(width: 8, height: 8)
                     .frame(width: 20)
 
                 Text(account.title)
@@ -146,11 +181,12 @@ struct SidebarView: View {
                 if hasError {
                     Image(systemName: "exclamationmark.circle.fill")
                         .font(.system(size: 11))
-                        .foregroundStyle(Color.orange.opacity(0.9))
+                        .foregroundStyle(Theme.warning)
                         .help(state.accountErrors[account.id] ?? "")
                 } else if unread > 0 {
                     Text("\(unread)")
                         .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
                         .foregroundStyle(rowSecondaryForeground(selected: isSelected))
                 }
             }
@@ -159,11 +195,23 @@ struct SidebarView: View {
             .frame(height: 32)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isSelected ? Theme.accentSoft : Color.clear)
+                    .fill(
+                        isSelected
+                            ? Theme.accentSoft
+                            : (isHovered ? Theme.rowHover : Color.clear)
+                    )
             )
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            if hovering {
+                local.hoveredID = hoverKey
+            } else if local.hoveredID == hoverKey {
+                local.hoveredID = nil
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: isHovered)
         .contextMenu {
             Button("账户设置…") {
                 state.requestAccountSettings(for: account.id)
@@ -190,4 +238,6 @@ struct SidebarView: View {
 @MainActor
 private final class SidebarLocalState: ObservableObject {
     @Published var accountPendingRemoval: MailAccount?
+    @Published var hoveredID: String?
+    @Published var isHoveringAddAccount = false
 }

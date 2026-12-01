@@ -5,6 +5,7 @@ import Foundation
 enum AttachmentOpenError: LocalizedError, Equatable {
     case noDefaultApplication(String)
     case unsafeAttachment(String)
+    case unavailableAttachment(String, String)
     case failed(String)
 
     var errorDescription: String? {
@@ -13,6 +14,8 @@ enum AttachmentOpenError: LocalizedError, Equatable {
             return "没有可以打开“\(filename)”的应用"
         case .unsafeAttachment(let filename):
             return "“\(filename)”可能运行程序，只能保存"
+        case .unavailableAttachment(let filename, let reason):
+            return "“\(filename)”内容不可用：\(reason)"
         case .failed(let reason):
             return reason
         }
@@ -82,6 +85,12 @@ actor AttachmentOpener {
             attachment.filename,
             fallback: "attachment"
         )
+        guard attachment.isAvailable else {
+            throw AttachmentOpenError.unavailableAttachment(
+                filename,
+                attachment.unavailableReason ?? "附件内容不可用"
+            )
+        }
         guard !AttachmentPolicy.isDangerous(
             filename: filename,
             contentType: attachment.contentType
@@ -111,6 +120,15 @@ actor AttachmentOpener {
     }
 
     func save(_ attachment: MailAttachment, to destination: URL) throws {
+        guard attachment.isAvailable else {
+            throw AttachmentOpenError.unavailableAttachment(
+                AttachmentPolicy.sanitizedFilename(
+                    attachment.filename,
+                    fallback: "attachment"
+                ),
+                attachment.unavailableReason ?? "附件内容不可用"
+            )
+        }
         try attachment.data.write(to: destination, options: .atomic)
         try Self.applyQuarantine(to: destination)
     }

@@ -61,7 +61,10 @@ enum HeaderDecoder {
                 data = decodeBase64(Data(encodedText.utf8))
             } else {
                 let qBytes = Data(encodedText.utf8).map { $0 == 95 ? 32 : $0 }
-                data = decodeQuotedPrintable(Data(qBytes))
+                data = decodeQuotedPrintable(
+                    Data(qBytes),
+                    trimLineEndWhitespace: false
+                )
             }
             if let data {
                 output += string(from: data, charset: charset)
@@ -179,39 +182,79 @@ enum HeaderDecoder {
         return Data(base64Encoded: compact)
     }
 
-    static func decodeQuotedPrintable(_ data: Data) -> Data {
+    static func decodeQuotedPrintable(
+        _ data: Data,
+        trimLineEndWhitespace: Bool = true
+    ) -> Data {
         let bytes = Array(data)
         var output = [UInt8]()
         output.reserveCapacity(bytes.count)
+        var lineStart = 0
+
+        while lineStart <= bytes.count {
+            var lineEnd = lineStart
+            while lineEnd < bytes.count,
+                  bytes[lineEnd] != 10,
+                  bytes[lineEnd] != 13 {
+                lineEnd += 1
+            }
+
+            let lineBreak: [UInt8]
+            let nextLineStart: Int
+            if lineEnd >= bytes.count {
+                lineBreak = []
+                nextLineStart = bytes.count + 1
+            } else if bytes[lineEnd] == 13,
+                      lineEnd + 1 < bytes.count,
+                      bytes[lineEnd + 1] == 10 {
+                lineBreak = [13, 10]
+                nextLineStart = lineEnd + 2
+            } else {
+                lineBreak = [bytes[lineEnd]]
+                nextLineStart = lineEnd + 1
+            }
+
+            var content = Array(bytes[lineStart..<lineEnd])
+            var lastNonWhitespace = content.count - 1
+            while lastNonWhitespace >= 0,
+                  content[lastNonWhitespace] == 32 || content[lastNonWhitespace] == 9 {
+                lastNonWhitespace -= 1
+            }
+            let isSoftBreak = lastNonWhitespace >= 0
+                && content[lastNonWhitespace] == 61
+            if isSoftBreak {
+                content.removeSubrange(lastNonWhitespace..<content.count)
+            } else if trimLineEndWhitespace {
+                while content.last == 32 || content.last == 9 {
+                    content.removeLast()
+                }
+            }
+            output.append(contentsOf: decodeQuotedPrintableLine(content))
+            if !isSoftBreak {
+                output.append(contentsOf: lineBreak)
+            }
+            lineStart = nextLineStart
+        }
+        return Data(output)
+    }
+
+    private static func decodeQuotedPrintableLine(_ bytes: [UInt8]) -> [UInt8] {
+        var output: [UInt8] = []
+        output.reserveCapacity(bytes.count)
         var index = 0
-
         while index < bytes.count {
-            if bytes[index] != 61 {
-                output.append(bytes[index])
-                index += 1
-                continue
-            }
-
-            if index + 1 < bytes.count, bytes[index + 1] == 10 {
-                index += 2
-                continue
-            }
-            if index + 2 < bytes.count, bytes[index + 1] == 13, bytes[index + 2] == 10 {
-                index += 3
-                continue
-            }
-            if index + 2 < bytes.count,
+            if bytes[index] == 61,
+               index + 2 < bytes.count,
                let high = hexValue(bytes[index + 1]),
                let low = hexValue(bytes[index + 2]) {
                 output.append(high << 4 | low)
                 index += 3
-                continue
+            } else {
+                output.append(bytes[index])
+                index += 1
             }
-
-            output.append(bytes[index])
-            index += 1
         }
-        return Data(output)
+        return output
     }
 
     private static func hexValue(_ byte: UInt8) -> UInt8? {

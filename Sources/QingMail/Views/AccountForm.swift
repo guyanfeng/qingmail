@@ -51,13 +51,35 @@ struct AccountForm: View {
             HStack(alignment: .top, spacing: 12) {
                 if mode == .create {
                     field("协议") {
-                        Picker("", selection: $draft.mailProtocol) {
+                        Menu {
                             ForEach(MailProtocol.allCases) { mailProtocol in
-                                Text(mailProtocol.displayName).tag(mailProtocol)
+                                Button {
+                                    draft.mailProtocol = mailProtocol
+                                } label: {
+                                    if draft.mailProtocol == mailProtocol {
+                                        Label(mailProtocol.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(mailProtocol.displayName)
+                                    }
+                                }
                             }
+                        } label: {
+                            HStack {
+                                Text(draft.mailProtocol.displayName)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Theme.ink)
+                                Spacer()
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Theme.muted)
+                            }
+                            .padding(.horizontal, 10)
+                            .frame(height: 34)
+                            .background(inputBackground)
+                            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
                         .frame(height: 34)
                     }
                     .frame(width: 142)
@@ -280,7 +302,11 @@ struct AccountForm: View {
             .frame(height: 34)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(nsColor: .quaternaryLabelColor).opacity(0.18))
+                    .fill(Theme.readOnlyFill)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(Theme.hairline.opacity(0.6), lineWidth: 1)
+                    }
             )
     }
 
