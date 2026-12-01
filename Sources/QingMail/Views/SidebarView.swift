@@ -81,9 +81,10 @@ struct SidebarView: View {
                     .font(.system(size: 11, weight: .regular))
                 Text("IMAP 已读 · POP3 只读")
                     .font(.system(size: 11))
+                    .lineLimit(1)
             }
             .foregroundStyle(Theme.muted)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 14)
             .padding(.top, 8)
             .padding(.bottom, 14)
         }

@@ -748,8 +748,11 @@ struct MessageDetailView: View {
                 }
                 .disabled(readableCount == 0 || state.isMutatingMessages)
 
-                Button("删除…", role: .destructive) {
+                Button(role: .destructive) {
                     state.requestDeleteSelectedMessages()
+                } label: {
+                    Text("删除…")
+                        .foregroundStyle(deletableCount > 0 ? Theme.destructive : Theme.muted)
                 }
                 .tint(Theme.destructive)
                 .disabled(deletableCount == 0 || state.isMutatingMessages)
@@ -792,6 +795,16 @@ private final class MessageDetailLocalState: ObservableObject {
     @Published var attachmentAlert: AttachmentAlert?
     @Published var expandedAttachmentMessageIDs: Set<String> = []
     @Published var hoveredAttachmentID: String?
+
+    init() {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["QINGMAIL_SNAPSHOT_EXPAND_ATTACHMENTS"] == "1" {
+            expandedAttachmentMessageIDs.insert(
+                "5B0E3ED8-C68D-4EE8-B56A-19C906E3C22A:INBOX:9031"
+            )
+        }
+        #endif
+    }
 }
 
 private struct AttachmentAlert: Identifiable {

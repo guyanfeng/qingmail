@@ -5,7 +5,6 @@ import SwiftUI
 struct MessageListView: View {
     @ObservedObject var state: AppState
     @Environment(\.openSettings) private var openSettings
-    @FocusState private var isSearchFocused: Bool
     @StateObject private var connectivity = MailConnectivityMonitor()
     @StateObject private var local = MessageListLocalState()
 
@@ -39,9 +38,6 @@ struct MessageListView: View {
         }
         .onChange(of: state.searchText) { _, _ in
             state.reconcileSelectionAfterFilterChange()
-        }
-        .onChange(of: state.searchFocusRequestToken) { _, _ in
-            isSearchFocused = true
         }
     }
 
@@ -141,21 +137,16 @@ struct MessageListView: View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(isSearchFocused ? Theme.accent : Theme.muted)
+                .foregroundStyle(local.isSearchFocused ? Theme.accent : Theme.muted)
 
-            TextField("搜索发件人或主题", text: $state.searchText)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.ink)
-                .focused($isSearchFocused)
-                .onKeyPress(.escape) {
-                    if !state.searchText.isEmpty {
-                        state.clearSearch()
-                    } else {
-                        isSearchFocused = false
-                    }
-                    return .handled
-                }
+            SearchTextField(
+                placeholder: "搜索发件人或主题",
+                text: $state.searchText,
+                isFocused: $local.isSearchFocused,
+                focusRequestToken: state.searchFocusRequestToken,
+                onClear: { state.clearSearch() }
+            )
+            .frame(height: 18)
 
             if !state.searchText.isEmpty {
                 Button {
@@ -179,7 +170,7 @@ struct MessageListView: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .stroke(
-                            isSearchFocused ? Theme.accent.opacity(0.6) : Color.clear,
+                            local.isSearchFocused ? Theme.accent.opacity(0.6) : Color.clear,
                             lineWidth: 1
                         )
                 }
@@ -686,8 +677,117 @@ private enum LoadMoreFooterState {
 private final class MessageListLocalState: ObservableObject {
     @Published var isHoveringLoadMore = false
     @Published var isHoveringRefresh = false
+    @Published var isSearchFocused = false
     @Published var loadMoreBaseline: Int?
     @Published var hoveredMessageID: String?
+}
+
+private struct SearchTextField: NSViewRepresentable {
+    let placeholder: String
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    let focusRequestToken: Int
+    let onClear: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeNSView(context: Context) -> EscapeAwareTextField {
+        let field = EscapeAwareTextField()
+        field.placeholderString = placeholder
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.font = .systemFont(ofSize: 12)
+        field.textColor = .labelColor
+        field.usesSingleLineMode = true
+        field.lineBreakMode = .byTruncatingTail
+        field.delegate = context.coordinator
+        field.onEscape = { [weak field] in
+            context.coordinator.handleEscape(on: field)
+        }
+        field.stringValue = text
+        context.coordinator.lastFocusToken = focusRequestToken
+        return field
+    }
+
+    func updateNSView(_ field: EscapeAwareTextField, context: Context) {
+        context.coordinator.parent = self
+        if field.stringValue != text {
+            field.stringValue = text
+        }
+        if context.coordinator.lastFocusToken != focusRequestToken {
+            context.coordinator.lastFocusToken = focusRequestToken
+            DispatchQueue.main.async {
+                field.window?.makeFirstResponder(field)
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        var parent: SearchTextField
+        var lastFocusToken = 0
+
+        init(_ parent: SearchTextField) {
+            self.parent = parent
+        }
+
+        func controlTextDidBeginEditing(_ obj: Notification) {
+            parent.isFocused = true
+        }
+
+        func controlTextDidEndEditing(_ obj: Notification) {
+            parent.isFocused = false
+        }
+
+        func controlTextDidChange(_ obj: Notification) {
+            guard let field = obj.object as? NSTextField else { return }
+            if parent.text != field.stringValue {
+                parent.text = field.stringValue
+            }
+        }
+
+        func control(
+            _ control: NSControl,
+            textView: NSTextView,
+            doCommandBy commandSelector: Selector
+        ) -> Bool {
+            if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+                handleEscape(on: control as? NSTextField)
+                return true
+            }
+            return false
+        }
+
+        func handleEscape(on field: NSTextField?) {
+            if !parent.text.isEmpty {
+                parent.onClear()
+                field?.stringValue = ""
+            } else {
+                field?.window?.makeFirstResponder(nil)
+                parent.isFocused = false
+            }
+        }
+    }
+}
+
+private final class EscapeAwareTextField: NSTextField {
+    var onEscape: (() -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted {
+            // Notify focus immediately even before the first character is typed.
+            delegate?.controlTextDidBeginEditing?(Notification(name: NSControl.textDidBeginEditingNotification, object: self))
+        }
+        return accepted
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        onEscape?()
+    }
 }
 
 private struct MessageListSelectionDisabler: NSViewRepresentable {

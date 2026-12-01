@@ -339,6 +339,13 @@ private struct AccountsSettingsView: View {
             }
             local.selectedAccountID = accountID
         }
+        .onChange(of: state.settingsRequestToken) { _, _ in
+            guard let accountID = state.settingsAccountID,
+                  state.accounts.contains(where: { $0.id == accountID }) else {
+                return
+            }
+            local.selectedAccountID = accountID
+        }
         .onChange(of: local.selectedAccountID) { _, accountID in
             guard let accountID,
                   let account = state.accounts.first(where: { $0.id == accountID }) else {

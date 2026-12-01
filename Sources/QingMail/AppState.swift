@@ -2033,17 +2033,40 @@ private enum DemoData {
               <p style="margin:2px 0 0;color:#7d796f;font-size:12px;letter-spacing:.08em;">STUDIO / EDITORIAL</p>
             </div>
             """
+            var attachments = [
+                MailAttachment(
+                    id: "demo-attachment-1",
+                    filename: "版面终稿.pdf",
+                    contentType: "application/pdf",
+                    data: Data("%PDF-1.4\nDemo attachment\n".utf8)
+                )
+            ]
+            if ProcessInfo.processInfo.environment["QINGMAIL_SNAPSHOT_MANY_ATTACHMENTS"] == "1" {
+                attachments.append(contentsOf: [
+                    MailAttachment(
+                        id: "demo-attachment-2",
+                        filename: "封面色彩校正表.xlsx",
+                        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        data: Data(repeating: 0x41, count: 18_420)
+                    ),
+                    MailAttachment(
+                        id: "demo-attachment-3",
+                        filename: "印刷样张_正反面.png",
+                        contentType: "image/png",
+                        data: Data(repeating: 0x42, count: 245_760)
+                    ),
+                    MailAttachment(
+                        id: "demo-attachment-4",
+                        filename: "装帧工艺说明.txt",
+                        contentType: "text/plain",
+                        data: Data(repeating: 0x43, count: 3_120)
+                    )
+                ])
+            }
             return ParsedMessageBody(
                 html: html,
                 plain: nil,
-                attachments: [
-                    MailAttachment(
-                        id: "demo-attachment-1",
-                        filename: "版面终稿.pdf",
-                        contentType: "application/pdf",
-                        data: Data("%PDF-1.4\nDemo attachment\n".utf8)
-                    )
-                ],
+                attachments: attachments,
                 hasRemoteImages: false
             )
         }

@@ -7,7 +7,7 @@ struct RootView: View {
         HSplitView {
             if state.isSidebarVisible {
                 SidebarView(state: state)
-                    .frame(minWidth: 168, idealWidth: 196, maxWidth: 260)
+                    .frame(minWidth: 180, idealWidth: 196, maxWidth: 260)
             }
 
             MessageListView(state: state)
@@ -18,6 +18,11 @@ struct RootView: View {
         }
         .background(Theme.pane)
         .background(WindowConfigurator())
+        #if DEBUG
+        .onAppear {
+            DebugSnapshot.attach(state)
+        }
+        #endif
         .sheet(isPresented: $state.showingAddAccount) {
             AddAccountView(state: state)
         }
